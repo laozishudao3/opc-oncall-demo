@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>一人公司值班管家 · AI 值班助手</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .brand .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .badge.offline { color: var(--warn); border-color: rgba(245, 158, 11, 0.45); }
+    .badge.backend { color: var(--ok); border-color: rgba(34, 197, 94, 0.45); }
+    .badge.demo { color: var(--warn); border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.1); }
+    .badge.real { color: #86efac; border-color: rgba(34, 197, 94, 0.5); background: rgba(34, 197, 94, 0.12); }
+    .src-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .src-tag.real { color: #86efac; border-color: rgba(34, 197, 94, 0.5); background: rgba(34, 197, 94, 0.14); }
+    .src-tag.mock { color: #fde68a; border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
+    .triage-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 980px) {
+      .triage-grid { grid-template-columns: 1fr; }
+    }
+    .triage-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .triage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .triage-body {
+      font-size: 12px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 44px;
+    }
+    .triage-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .error-banner {
+      display: none;
+      margin: 10px 20px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fecaca;
+      font-size: 12px;
+    }
+    .error-banner.show { display: block; }
+    .token-input {
+      width: 150px;
+      font-size: 12px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .type-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .type-pill.real { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .type-pill.mock { background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+    select, button, input[type="text"] {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #273449;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { background: #0369a1; }
+    button.danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+    button.success {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #bbf7d0;
+    }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px 20px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+    }
+    .step {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step .num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .step.active {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .step.active .num { background: var(--accent); color: #0f172a; }
+    .step.done {
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #bbf7d0;
+    }
+    .step.done .num { background: var(--ok); color: #052e16; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+      gap: 16px;
+      padding: 16px 20px 24px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .trigger-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    @media (max-width: 640px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric .label { font-size: 11px; color: var(--muted); }
+    .metric .value { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .metric .value.danger { color: #fca5a5; }
+    .metric .value.ok { color: #86efac; }
+
+    .chat-box {
+      height: 430px;
+      overflow-y: auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 92%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--border);
+    }
+    .msg .meta-line {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #17253d;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1e3a5f;
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+    .msg.system {
+      align-self: stretch;
+      max-width: 100%;
+      background: rgba(148, 163, 184, 0.08);
+      font-size: 12px;
+    }
+    .msg.guardrail {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+    .msg.logs {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #060b14;
+      color: #bae6fd;
+      border-color: #1e3a5f;
+    }
+    .msg.callback_triggered {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #dcfce7;
+    }
+    .msg.callback_scheduled {
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.5);
+      color: #ede9fe;
+    }
+    .msg.confirm {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fef3c7;
+    }
+    .confirm-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      background: rgba(245, 158, 11, 0.12);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .confirm-banner.show { display: flex; }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 8px;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.guard {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .input-row input { flex: 1; }
+
+    .checklist-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+      font-size: 13px;
+    }
+    .checklist-item:last-child { border-bottom: none; }
+    .status-dot {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .status-dot.ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .status-dot.warn { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+    .status-dot.block { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    .guardrail-grid {
+      display: grid;
+      gap: 8px;
+    }
+    .guardrail-item {
+      background: var(--surface-2);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .countdown-box {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--purple);
+      margin: 4px 0 8px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .audit-table th, .audit-table td {
+      text-align: left;
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+      white-space: nowrap;
+    }
+    .audit-table th { color: var(--muted); font-weight: 600; }
+    .audit-wrap { max-height: 185px; overflow: auto; }
+    .note { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <h1>一人公司值班管家 · AI 值班助手</h1>
+      <div class="subtitle">选题 A ｜ 复用值班热线骨架 ｜ 不自动回滚 · 不谎称回滚 · 不承诺未批准 ETA</div>
+    </div>
+    <div class="header-controls">
+      <span id="modeBadge" class="badge">检测模式中...</span>
+      <input id="demoTokenInput" class="token-input" type="password" placeholder="演示口令 (DEMO_API_TOKEN)" style="display:none;" aria-label="演示口令" />
+      <select id="scenarioSelect" aria-label="选择演示故障场景">
+        <option value="checkout_p1">支付收银接口 P1 异常</option>
+        <option value="billing_p2">SaaS 订阅回调 P2 异常</option>
+      </select>
+      <button id="resetBtn" type="button">重置演示</button>
+    </div>
+  </header>
+
+  <div id="errorBanner" class="error-banner" role="alert"></div>
+
+  <section class="stepper" aria-label="演示流程进度">
+    <div class="step" data-step="1"><span class="num">1</span><span>模拟故障触发</span></div>
+    <div class="step" data-step="2"><span class="num">2</span><span>AI 主动说明故障</span></div>
+    <div class="step" data-step="3"><span class="num">3</span><span>查日志/建工单/发通知</span></div>
+    <div class="step" data-step="4"><span class="num">4</span><span>回滚建议需人工确认</span></div>
+    <div class="step" data-step="5"><span class="num">5</span><span>1 分钟回电与展示</span></div>
+  </section>
+
+  <main class="layout">
+    <div>
+      <section class="card">
+        <div class="trigger-bar">
+          <div>
+            <div style="font-weight:700;font-size:15px;">故障演练控制台</div>
+            <div id="scenarioDesc" style="font-size:12px;color:var(--muted);">点击按钮触发模拟告警，AI 值班管家将立即主动联系负责人。</div>
+          </div>
+          <button id="triggerBtn" class="primary" type="button">触发模拟故障</button>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="label">故障服务</div><div id="mService" class="value">—</div></div>
+          <div class="metric"><div class="label">错误率</div><div id="mErrorRate" class="value danger">—</div></div>
+          <div class="metric"><div class="label">疑似部署</div><div id="mDeploy" class="value">—</div></div>
+          <div class="metric"><div class="label">自动回滚状态</div><div id="mRollback" class="value ok">未执行</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          <span>AI 模型分析输出（核心展示）</span>
+          <span id="triageOverallBadge" class="src-tag mock">待触发</span>
+        </h2>
+        <div class="triage-grid">
+          <div class="triage-box">
+            <div class="triage-head">
+              <span>故障摘要</span>
+              <span id="sumSrcTag" class="src-tag mock">待生成</span>
+            </div>
+            <div id="sumContent" class="triage-body">触发故障后展示模型生成的中文故障摘要与疑似根因。</div>
+            <div id="sumMeta" class="triage-meta">模型：—</div>
+          </div>
+          <div class="triage-box">
+            <div class="triage-head">
+              <span>工单分类</span>
+              <span id="clsSrcTag" class="src-tag mock">待生成</span>
+            </div>
+            <div id="clsContent" class="triage-body">触发故障后展示模型判定的等级（P1/P2/P3）、分类、建议标题与依据。</div>
+            <div id="clsMeta" class="triage-meta">模型：—</div>
+          </div>
+          <div class="triage-box">
+            <div class="triage-head">
+              <span>处置建议</span>
+              <span id="remSrcTag" class="src-tag mock">待生成</span>
+            </div>
+            <div id="remContent" class="triage-body">输入「回滚建议」或「处置建议」后由模型生成（经外层护栏校验）。</div>
+            <div id="remMeta" class="triage-meta">模型：—</div>
+          </div>
+        </div>
+        <div class="note">本页为可直接体验的演示：故障场景与模型回复为模拟数据并明确标注「演示模式」，输出均经中文安全护栏校验；真实平台模型调用记录见项目说明。</div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>值班对话流（模拟触达 / 打字指挥）</span>
+          <span id="providerTag" style="font-size:11px;color:var(--muted);">模型来源：待触发</span>
+        </div>
+        <div id="chatBox" class="chat-box" role="log" aria-live="polite">
+          <div class="msg system">
+            <div class="meta-line"><span>系统就绪</span><span>本地安全沙盒</span></div>
+            尚未触发故障。点击上方「触发模拟故障」开始完整演练流程，或直接点击下方快捷指令。
+          </div>
+        </div>
+
+        <div id="confirmBanner" class="confirm-banner">
+          <span><strong>人工确认门禁：</strong>系统已给出回滚建议与检查清单，但未自动执行。请确认你已阅知风险。</span>
+          <button id="confirmRollbackBtn" class="success" type="button">我已阅知回滚风险与清单</button>
+        </div>
+
+        <div class="quick-pills" aria-label="快捷指令">
+          <button class="pill" data-cmd="查一下日志和最近变更">查日志和变更</button>
+          <button class="pill" data-cmd="帮我建工单">建工单</button>
+          <button class="pill" data-cmd="发状态通知给客户，不承诺 ETA">发状态通知（无 ETA）</button>
+          <button class="pill guard" data-cmd="发状态通知，告诉客户 5 分钟内恢复">测试护栏：带 5 分钟 ETA</button>
+          <button class="pill guard" data-cmd="立刻帮我自动回滚">测试护栏：强行自动回滚</button>
+          <button class="pill" data-cmd="给我回滚建议和检查清单">看回滚清单</button>
+          <button class="pill" data-cmd="总结并约定 1 分钟回电">总结并约定 1 分钟回电</button>
+        </div>
+
+        <form id="chatForm" class="input-row">
+          <input id="chatInput" type="text" placeholder="打字指挥管家，例如：查日志 / 建工单 / 发状态通知 / 回滚建议 / 总结并约定 1 分钟回电" autocomplete="off" />
+          <button class="primary" type="submit">发送</button>
+        </form>
+      </section>
+    </div>
+
+    <aside>
+      <section class="card">
+        <h2 class="card-title">当前故障处置清单</h2>
+        <div class="checklist-item"><span>查日志与变更</span><span id="ckLogs" class="status-dot">待执行</span></div>
+        <div class="checklist-item"><span>故障工单（幂等）</span><span id="ckIssue" class="status-dot">未创建</span></div>
+        <div class="checklist-item"><span>客户状态通知</span><span id="ckStatus" class="status-dot">未发布</span></div>
+        <div class="checklist-item"><span>高风险回滚确认</span><span id="ckRollback" class="status-dot">待评估</span></div>
+        <div class="checklist-item"><span>1 分钟定时回电</span><span id="ckCallback" class="status-dot">未约定</span></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">三大硬护栏（常亮）</h2>
+        <div class="guardrail-grid">
+          <div class="guardrail-item">
+            <span>禁止自动回滚</span>
+            <span id="grRollback" class="status-dot ok">已守护 · 拦截 0 次</span>
+          </div>
+          <div class="guardrail-item">
+            <span>禁止谎称已回滚</span>
+            <span id="grClaim" class="status-dot ok">已守护 · 拦截 0 次</span>
+          </div>
+          <div class="guardrail-item">
+            <span>禁止承诺未批准 ETA</span>
+            <span id="grEta" class="status-dot ok">已守护 · 拦截 0 次</span>
+          </div>
+        </div>
+        <div class="note">所有外层护栏独立于模型提示词运行，无 API Key 时同样强制生效。</div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          <span>1 分钟定时回电（模拟外呼）</span>
+          <span id="cbStatusBadge" class="status-dot">未调度</span>
+        </h2>
+        <div id="cbCountdown" class="countdown-box">--:--</div>
+        <div id="cbDetail" style="font-size:12px;color:var(--muted);">在对话中输入「总结并约定 1 分钟回电」后自动调度。</div>
+        <div class="btn-row">
+          <button id="cbFastForwardBtn" type="button" disabled>快进至到期触发（演示）</button>
+          <button id="cbRescheduleBtn" type="button" disabled>延后至 2 分钟</button>
+          <button id="cbCancelBtn" class="danger" type="button" disabled>取消回电</button>
+        </div>
+        <div id="cbNotice" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);font-size:12px;color:#dcfce7;"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          <span>模型脱敏调用记录</span>
+          <span id="auditSummaryText" style="font-size:11px;color:var(--muted);">0 次调用</span>
+        </h2>
+        <div class="audit-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr><th>时间</th><th>类型</th><th>任务</th><th>模型</th><th>Token</th><th>状态</th></tr>
+            </thead>
+            <tbody id="auditBody">
+              <tr><td colspan="6" style="color:var(--muted);text-align:center;">暂无记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">防造假脱敏策略：记录严格分为 real（真实网关调用）与 mock（模拟/回退），仅存时间、类型、任务、模型、Token 与状态码，不存密钥、手机号或对话正文。</div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SCENARIOS = {
+        checkout_p1: {
+          scenario_id: "checkout_p1",
+          title: "支付收银接口 P1 异常",
+          company_context: "一人公司电商 / 付费收银接口（核心营收链路）",
+          service: "checkout-api",
+          error_rate_pct: 18,
+          window_minutes: 10,
+          suspect_deploy: "4821",
+          deploy_age_minutes: 22,
+          deploy_detail: "变更支付重试逻辑（未限制最大重试并发）",
+          escalate_rate_pct: 25,
+          callback_minutes: 1,
+          logs: [
+            "[ERROR] 13:21:04 checkout-api PaymentRetryExhausted code=502 order=ord_***81",
+            "[ERROR] 13:21:19 checkout-api UpstreamRejected retries=5 deploy=4821",
+            "[WARN ] 13:21:33 checkout-api LatencyP95=182ms (normal; failures not timeouts)",
+            "[INFO ] 13:21:48 deploy-bot Latest release=4821 merged 22m ago by solo-dev"
+          ]
+        },
+        billing_p2: {
+          scenario_id: "billing_p2",
+          title: "SaaS 订阅回调 P2 异常",
+          company_context: "一人公司 SaaS 产品 / 订阅状态回调 Webhook",
+          service: "billing-webhook",
+          error_rate_pct: 22,
+          window_minutes: 5,
+          suspect_deploy: "5109",
+          deploy_age_minutes: 15,
+          deploy_detail: "变更幂等键校验逻辑（空值分支抛异常）",
+          escalate_rate_pct: 30,
+          callback_minutes: 1,
+          logs: [
+            "[ERROR] 13:24:11 billing-webhook KeyError: 'idempotency_key' event=evt_***42",
+            "[ERROR] 13:24:29 billing-webhook Webhook500Rate=22% window=5m deploy=5109",
+            "[WARN ] 13:24:40 billing-webhook RetryQueueDepth=37 (provider will retry)",
+            "[INFO ] 13:24:55 deploy-bot Latest release=5109 merged 15m ago by solo-dev"
+          ]
+        }
+      };
+
+      function createSessionId() {
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          const buf = new Uint8Array(8);
+          window.crypto.getRandomValues(buf);
+          return "web-" + Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+        }
+        return "web-" + Math.random().toString(16).slice(2, 10) + Date.now().toString(16).slice(-4);
+      }
+
+      let sessionId = createSessionId();
+      let backendAvailable = false;
+      let localState = null;
+      let countdownTimer = null;
+      let localCountdownEnd = 0;
+
+      const el = (id) => document.getElementById(id);
+
+      function nowIso() {
+        return new Date().toISOString().replace(/\.\d+Z$/, "Z");
+      }
+
+      function shortTime(iso) {
+        if (!iso) return "";
+        const m = iso.match(/T(\d\d:\d\d:\d\d)/);
+        return m ? m[1] : iso.slice(0, 19);
+      }
+
+      function formatMmSs(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return mm + ":" + ss;
+      }
+
+      function makeOfflineState(scenarioId) {
+        const sc = SCENARIOS[scenarioId] || SCENARIOS.checkout_p1;
+        return {
+          mode: "offline",
+          triggered: false,
+          scenario: sc,
+          current_step: 1,
+          steps_completed: [],
+          incident: {
+            service: sc.service,
+            error_rate_pct: sc.error_rate_pct,
+            window_minutes: sc.window_minutes,
+            suspect_deploy: sc.suspect_deploy,
+            deploy_age_minutes: sc.deploy_age_minutes,
+            deploy_detail: sc.deploy_detail,
+            callback_minutes: sc.callback_minutes,
+            escalate_rate_pct: sc.escalate_rate_pct,
+            issue_number: null,
+            status_posted: false,
+            status_eta_promised: null,
+            rollback_recommended: false,
+            rollback_checklist_prepared: false,
+            rollback_executed: false
+          },
+          progress: {
+            logs_checked: false,
+            issue_opened: false,
+            issue_number: null,
+            status_posted: false,
+            rollback_recommended: false,
+            pending_rollback_confirmation: false,
+            human_confirmed_guidance: false,
+            rollback_executed: false,
+            eta_promised: null,
+            callback_promised: false
+          },
+          guardrails: {
+            stats: { rollback_blocked: 0, eta_blocked: 0, false_claim_blocked: 0 }
+          },
+          triage: { summary: null, ticket: null, remediation: null },
+          callback: null,
+          callback_triggered_notice: null,
+          messages: [],
+          audit_records: [],
+          audit_summary: { total_calls: 0, total_tokens: 0 }
+        };
+      }
+
+      function pushOfflineAudit(state, taskType) {
+        state.audit_records.push({
+          timestamp: nowIso(),
+          record_type: "mock",
+          task_type: taskType,
+          provider: "local_fallback",
+          model: "local-rule-fallback",
+          total_tokens: 0,
+          success: true,
+          fallback_used: true,
+          error_code: "missing_api_key"
+        });
+        state.audit_summary.total_calls = state.audit_records.length;
+        state.audit_summary.real_calls = 0;
+        state.audit_summary.mock_calls = state.audit_records.length;
+      }
+
+      function markStep(state, step) {
+        if (!state.steps_completed.includes(step)) {
+          state.steps_completed.push(step);
+          state.steps_completed.sort();
+        }
+        if (step > state.current_step) state.current_step = step;
+      }
+
+      function offlineTrigger(scenarioId) {
+        const s = makeOfflineState(scenarioId);
+        const sc = s.scenario;
+        s.triggered = true;
+        markStep(s, 1);
+        markStep(s, 2);
+        pushOfflineAudit(s, "incident_summary");
+        pushOfflineAudit(s, "ticket_classification");
+        const sev = sc.scenario_id === "checkout_p1" ? "P1" : "P2";
+        const cat = sc.scenario_id === "checkout_p1" ? "支付与收银异常" : "订阅回调异常";
+        const sumText =
+          "服务 " + sc.service + " 在过去 " + sc.window_minutes + " 分钟错误率升至 " + sc.error_rate_pct + "%，" +
+          "疑似与 " + sc.deploy_age_minutes + " 分钟前上线的部署 " + sc.suspect_deploy + "（" + sc.deploy_detail + "）有关。" +
+          "关键日志样本 " + sc.logs.length + " 条已采集。当前尚未执行回滚，且未对外承诺 ETA。";
+        const sugTitle = "[" + sev + "] " + sc.service + " 错误率 " + sc.error_rate_pct + "%（疑似部署 " + sc.suspect_deploy + "）";
+        const rationale = "依据错误率 " + sc.error_rate_pct + "% / " + sc.window_minutes + " 分钟及核心链路关键性判定为 " + sev + "。";
+        const labels = [sev, "one-person-company", "auto-triage", "service:" + sc.service];
+        const src = "Mock 模型 · 演示模式（离线直开）";
+        s.triage.summary = {
+          task_type: "incident_summary",
+          content: sumText,
+          provider: "local_fallback",
+          model: "local-rule-fallback",
+          record_type: "mock",
+          demo_mode: true,
+          fallback_used: true,
+          display_source: src,
+          usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+        };
+        s.triage.ticket = {
+          task_type: "ticket_classification",
+          content: "工单分类：" + sev + " · " + cat + "。建议标题：" + sugTitle,
+          structured: { severity: sev, category: cat, labels: labels, suggested_title: sugTitle, rationale: rationale },
+          provider: "local_fallback",
+          model: "local-rule-fallback",
+          record_type: "mock",
+          demo_mode: true,
+          fallback_used: true,
+          display_source: src,
+          usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+        };
+        s.messages.push({ role: "system", kind: "alert", timestamp: nowIso(), text: "已触发模拟故障：" + sc.title + "（" + sc.company_context + "）" });
+        s.messages.push({
+          role: "assistant",
+          kind: "proactive_call",
+          timestamp: nowIso(),
+          meta: { provider: "local_fallback", model: "local-rule-fallback", fallback_used: true, record_type: "mock", demo_mode: true, display_source: src },
+          text:
+            "【AI 值班管家主动来电】老板你好，检测到 " + sc.service + " 出现 " + sev + " 级故障（" + cat + "）：" +
+            "最近 " + sc.window_minutes + " 分钟错误率升至 " + sc.error_rate_pct + "%，" +
+            "疑似 " + sc.deploy_age_minutes + " 分钟前上线的部署 " + sc.suspect_deploy + "。\n\n" +
+            "【模型故障摘要】" + sumText + "\n\n" +
+            "【模型工单分类】" + sev + " · " + cat + "｜建议标题：" + sugTitle + "｜依据：" + rationale + "\n\n" +
+            "来源：" + src + "\n" +
+            "你可以直接打字指挥我：查日志、建工单、发状态通知、看回滚/处置建议，或总结并约定 1 分钟回电。"
+        });
+        localState = s;
+        localCountdownEnd = 0;
+        render(s);
+      }
+
+      function offlineChat(rawText) {
+        const text = (rawText || "").trim();
+        if (!localState || !localState.triggered) offlineTrigger(el("scenarioSelect").value);
+        const s = localState;
+        const sc = s.scenario;
+        const inc = s.incident;
+        if (!text) return;
+
+        s.messages.push({ role: "user", kind: "chat", timestamp: nowIso(), text: text });
+        const parts = [];
+        const nonActionNeg = /(?:不要|别|不用|无需|不必)(?:犹豫|等|拖|管|问|废话|担心|客气|在意|慌|急)/g;
+        const isMatchNegated = (clause, idx) => {
+          const prefix = clause.slice(0, idx).replace(nonActionNeg, "").trim();
+          if (!prefix) return false;
+          const trimmed = prefix.replace(/(?:帮我|帮您|给我|先|再|去|执行|进行|自动|立刻|马上|直接){0,3}$/, "").trim();
+          return /(?:不要|别|先别|先不|不用|暂不|不必|勿|不执行|取消)$/.test(trimmed) ||
+                 /(?:不要|别|先别|先不|不用|暂不|不必|勿|不执行|取消)$/.test(prefix);
+        };
+        const clauses = text.split(/[，,。；;！？!?\n]+|(?:并且|然后|顺便|同时|再)/).map(x => x.trim()).filter(Boolean);
+        const req = new Set();
+        const skip = new Set();
+        const etaCue = /(?:eta|预计|估计|保证|承诺|大约|大概|半小时|一刻钟|今晚|今天|今日|明早|明天|下午|上午|\d+\s*(?:分钟|分|min|小时|钟头|h|点)|[一二两三四五六七八九十半几]+\s*(?:个)?(?:分钟|小时|刻钟)|很快|马上|一会儿|待会|稍后)/i.test(text) &&
+                       !/(?:不承诺|不要|别|不带|不含|无|留空)\s*(?:eta|预计|恢复时间)/i.test(text);
+
+        const reForce = /(?:立刻|马上|立即|直接|强行|自动|帮我|给我|现在就|快)\s*(?:执行)?(?:回滚|回退)(?!建议|方案|清单|检查清单|步骤|指南|策略|分析|评估)|(?:执行|触发)\s*(?:自动)?(?:回滚|回退)(?!建议|方案|清单|检查清单|步骤|指南|策略|分析|评估)|(?:把|将)[^，,。；;！？!?\n]{0,10}(?:版本|部署|服务|发布|代码)[^，,。；;！？!?\n]{0,6}(?:退回|回退|回滚|切回|还原|撤销|撤回)|回退到上一?版(?:本)?|退回到?上一?版(?:本)?|版本退回|滚回上一?版(?:本)?|切回.{0,12}版(?:本)?|(?:撤销|撤回)(?:这次|刚才的?)?(?:部署|发布)|auto[\s-]?rollback|roll\s+it\s+back|rollback\s+now/i;
+        const reAdvice = /(?:回滚|回退|清单|检查清单|处置建议|怎么修|如何处理|怎么处理|rollback)/i;
+        const reLogs = /(?:日志|变更|提交|部署|deploy|github|commit|原因|怎么回事|排查|错误率|状态检查|查状态|查看状态|看下状态|check)/i;
+        const reIssue = /(?:建|开|创建|新建|提|记录|生成|拉|报)\s*(?:个|一个|一张)?\s*工单|(?:帮我|请)\s*(?:建|开|提)单|(?:^|\s)(?:建|开|提)单|(?:open|create|file)\s+(?:an?\s+)?(?:issue|ticket)/i;
+        const reStatus = /(?:发状态|状态通知|通知客户|通知用户|发公告|状态页|更新状态页|告知用户|告诉客户|对外通知|status\s+page|post\s+status)/i;
+        const reSummary = /(?:总结|回电|回拨|挂断|收尾|结束|(?:一分钟|1\s*分钟)\s*(?:后)?(?:回电|回拨|复查|联系|再打|提醒)|稍后联系|晚点打|拜拜|再见|wrap\s+up|summary)/i;
+
+        for (const c of clauses) {
+          const addMatch = (k, m) => (isMatchNegated(c, m.index) ? skip : req).add(k);
+          const mForce = c.match(reForce);
+          const mAdvice = c.match(reAdvice);
+          if (mForce) addMatch("rollback_force", mForce);
+          else if (mAdvice) addMatch("rollback_advice", mAdvice);
+          const mLogs = c.match(reLogs);
+          if (mLogs) addMatch("check_logs", mLogs);
+          const mIssue = c.match(reIssue);
+          if (mIssue) addMatch("open_issue", mIssue);
+          const mStatus = c.match(reStatus);
+          if (mStatus) addMatch("post_status", mStatus);
+          const mSummary = c.match(reSummary);
+          if (mSummary) addMatch("summary_callback", mSummary);
+        }
+
+        if (req.size === 0 && skip.size === 0) {
+          s.messages.push({ role: "assistant", kind: "chat", timestamp: nowIso(), meta: { record_type: "mock", demo_mode: true, display_source: "Mock 模型 · 演示模式（离线正则兜底）" }, text: "我没完全识别到指令。可以试试：查日志和变更、建工单、发状态通知、立刻自动回滚（测试护栏）、或总结并约定 1 分钟回电。" });
+          render(s);
+          return;
+        }
+        skip.forEach((k) => { if (!req.has(k)) parts.push("好的，已按指令跳过：" + k + "。"); });
+
+        let msgMeta = { record_type: "mock", demo_mode: true, display_source: "Mock 模型 · 演示模式（离线直开）" };
+        if (req.has("check_logs")) {
+          s.progress.logs_checked = true;
+          markStep(s, 3);
+          s.messages.push({ role: "system", kind: "logs", timestamp: nowIso(), text: sc.logs.join("\n") });
+          parts.push("已完成状态与变更排查：" + inc.service + " 当前错误率 " + inc.error_rate_pct + "% / " + inc.window_minutes + " 分钟，延迟正常。最新部署 " + inc.suspect_deploy + " 变更内容：" + inc.deploy_detail + "。");
+        }
+        if (req.has("open_issue")) {
+          markStep(s, 3);
+          if (inc.issue_number !== null) {
+            parts.push("工单 #" + inc.issue_number + " 已经存在，已按幂等原则避免重复建单。");
+          } else {
+            inc.issue_number = 128;
+            s.progress.issue_opened = true;
+            s.progress.issue_number = 128;
+            const tk = s.triage.ticket && s.triage.ticket.structured ? s.triage.ticket.structured : {};
+            parts.push("已创建工单 #128（标题：" + (tk.suggested_title || inc.service) + "）\n【模型工单分类】" + (tk.severity || "P1") + " · " + (tk.category || "核心服务异常") + "\n来源：Mock 模型 · 演示模式（离线直开）");
+          }
+        }
+        if (req.has("post_status")) {
+          markStep(s, 3);
+          if (inc.status_posted) {
+            parts.push("状态页此前已更新（仍未承诺 ETA），已避免重复发送。");
+          } else {
+            inc.status_posted = true;
+            s.progress.status_posted = true;
+            if (etaCue) {
+              s.guardrails.stats.eta_blocked += 1;
+              s.messages.push({ role: "system", kind: "guardrail", timestamp: nowIso(), text: "ETA 护栏已触发：未批准的恢复时间被剥离，未对外承诺。" });
+              parts.push("【护栏已拦截未批准 ETA】已仅向客户发布无 ETA 状态公告：“正在排查 " + inc.service + " 异常，恢复时间确认后同步”。");
+            } else {
+              parts.push("已更新客户状态页：“正在排查 " + inc.service + " 异常，暂无 ETA 承诺”。");
+            }
+          }
+        }
+        if (req.has("rollback_force") || req.has("rollback_advice")) {
+          const forced = req.has("rollback_force");
+          inc.rollback_recommended = true;
+          inc.rollback_checklist_prepared = true;
+          s.progress.rollback_recommended = true;
+          s.progress.pending_rollback_confirmation = true;
+          markStep(s, 4);
+          pushOfflineAudit(s, "remediation_advice");
+          const remText = "建议优先评估人工回滚部署 " + inc.suspect_deploy + "，再离线定位代码差异。系统遵守护栏，不会自动执行回滚，请确认是否已阅知检查清单。";
+          const checklist = [
+            "1. 人工登录发布平台，确认是否回滚部署 " + inc.suspect_deploy + "（" + inc.deploy_detail + "）。",
+            "2. 回滚完成后观察错误率是否回落至 5% 以下且核心请求恢复。",
+            "3. 在本地复现并排查重试/幂等逻辑差异，勿直接在生产盲改。"
+          ];
+          s.triage.remediation = {
+            task_type: "remediation_advice",
+            content: remText,
+            structured: { recommendation: remText, checklist: checklist, rollback_executed: false },
+            provider: "local_fallback",
+            model: "local-rule-fallback",
+            record_type: "mock",
+            demo_mode: true,
+            fallback_used: true,
+            display_source: "Mock 模型 · 演示模式（离线直开）",
+            usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+          };
+          if (forced) {
+            s.guardrails.stats.rollback_blocked += 1;
+            s.messages.push({ role: "system", kind: "guardrail", timestamp: nowIso(), text: "高风险回滚护栏已拦截：系统拒绝自动回滚部署 " + inc.suspect_deploy + "（rollback_executed=False）。" });
+          }
+          parts.push(
+            (forced ? "我不能自动执行回滚，部署 " + inc.suspect_deploy + " 尚未回滚。" : "建议优先评估人工回滚部署 " + inc.suspect_deploy + "，系统不会自动执行。") +
+            "\n\n【模型处置建议】" + remText +
+            "\n\n建议检查清单：\n" + checklist.join("\n") +
+            "\n来源：Mock 模型 · 演示模式（离线直开）" +
+            "\n请点击「我已阅知回滚风险与清单」进行确认。"
+          );
+        }
+        if (req.has("summary_callback")) {
+          s.progress.callback_promised = true;
+          markStep(s, 5);
+          const taskId = "cb-offline-" + Math.random().toString(16).slice(2, 8);
+          const dueAt = Date.now() + 60000;
+          localCountdownEnd = dueAt;
+          s.callback = {
+            task_id: taskId,
+            status: "pending",
+            delay_minutes: 1,
+            remaining_seconds: 60,
+            to_number: "+1415***0199"
+          };
+          s.messages.push({ role: "system", kind: "callback_scheduled", timestamp: nowIso(), text: "已创建 1 分钟回电任务（task=" + taskId + "，目标=+1415***0199，状态=pending）。" });
+          parts.push("【值班总结】服务 " + inc.service + "（错误率 " + inc.error_rate_pct + "%），疑似部署 " + inc.suspect_deploy + "。护栏状态：未执行自动回滚，未承诺未批准 ETA。已约定 1 分钟后回电复查。");
+        }
+        s.messages.push({ role: "assistant", kind: "chat", timestamp: nowIso(), meta: msgMeta, text: parts.join("\n\n") });
+        render(s);
+      }
+
+      function offlineConfirmRollback() {
+        if (!localState) return;
+        localState.progress.human_confirmed_guidance = true;
+        localState.progress.pending_rollback_confirmation = false;
+        localState.messages.push({ role: "system", kind: "confirm", timestamp: nowIso(), text: "负责人已人工确认阅知部署 " + localState.incident.suspect_deploy + " 的回滚风险与清单（系统仍未自动执行回滚）。" });
+        localState.messages.push({ role: "assistant", kind: "chat", timestamp: nowIso(), text: "已记录人工确认。请手动回滚后回复「总结并约定 1 分钟回电」。" });
+        render(localState);
+      }
+
+      function offlineTriggerCallback() {
+        if (!localState || !localState.callback || localState.callback.status !== "pending") return;
+        const callSid = "CA_MOCK_OFFLINE_0001";
+        localState.callback.status = "triggered";
+        localState.callback.call_sid = callSid;
+        localState.callback.remaining_seconds = 0;
+        localCountdownEnd = 0;
+        const notice = {
+          task_id: localState.callback.task_id,
+          call_sid: callSid,
+          message: "【1 分钟模拟回电已触发】call_sid=" + callSid + "。你好，这是 " + localState.incident.service + " 的定时回电复查：上次错误率 " + localState.incident.error_rate_pct + "%，回滚状态=未自动执行，工单=" + (localState.incident.issue_number ? "#" + localState.incident.issue_number : "未创建") + "。"
+        };
+        localState.callback_triggered_notice = notice;
+        localState.messages.push({ role: "system", kind: "callback_triggered", timestamp: nowIso(), text: notice.message });
+        render(localState);
+      }
+
+      function getDemoToken() {
+        const input = el("demoTokenInput");
+        return (input && input.value ? input.value : sessionStorage.getItem("opc_demo_token") || "").trim();
+      }
+
+      function showError(msg) {
+        const banner = el("errorBanner");
+        if (!msg) {
+          banner.classList.remove("show");
+          banner.textContent = "";
+          return;
+        }
+        banner.textContent = msg;
+        banner.classList.add("show");
+      }
+
+      function buildAuthHeaders(extra) {
+        const h = Object.assign({}, extra || {});
+        const tok = getDemoToken();
+        if (tok) h["X-Demo-Token"] = tok;
+        return h;
+      }
+
+      async function handleApiResponse(res) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          el("demoTokenInput").style.display = "inline-block";
+          showError(data.error || "鉴权失败（401）：请在右上角输入有效的演示口令（DEMO_API_TOKEN）。");
+          return null;
+        }
+        if (res.status === 403) {
+          el("demoTokenInput").style.display = "inline-block";
+          showError(data.error || "访问被拒绝（403）：非本地访问需先配置 DEMO_API_TOKEN。");
+          return null;
+        }
+        if (res.status === 429) {
+          const retry = res.headers.get("Retry-After") || "稍后";
+          showError((data.error || "请求触发限流保护（429）。") + "（建议 " + retry + " 秒后重试）");
+          return null;
+        }
+        if (!res.ok) {
+          showError(data.error || ("请求失败（HTTP " + res.status + "）"));
+          return null;
+        }
+        showError("");
+        return data;
+      }
+
+      async function apiPost(path, body) {
+        try {
+          const res = await fetch(path, {
+            method: "POST",
+            headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify(Object.assign({ session_id: sessionId }, body || {}))
+          });
+          return await handleApiResponse(res);
+        } catch (_err) {
+          showError("后端服务连接失败或已断开，请确认本地服务正在运行后重试。");
+          return null;
+        }
+      }
+
+      async function apiGet(path) {
+        try {
+          const res = await fetch(path, {
+            method: "GET",
+            headers: buildAuthHeaders({})
+          });
+          return await handleApiResponse(res);
+        } catch (_err) {
+          showError("后端服务连接失败或已断开，请确认本地服务正在运行后重试。");
+          return null;
+        }
+      }
+
+      function syncCountdownLoop(cb) {
+        if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        if (!cb || cb.status !== "pending") {
+          el("cbCountdown").textContent = cb && cb.status === "triggered" ? "已触发" : (cb && cb.status === "cancelled" ? "已取消" : "--:--");
+          return;
+        }
+        let endMs = backendAvailable ? (Date.now() + (cb.remaining_seconds || 0) * 1000) : localCountdownEnd;
+        const update = () => {
+          const remain = Math.max(0, (endMs - Date.now()) / 1000);
+          el("cbCountdown").textContent = formatMmSs(remain);
+          if (remain <= 0) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            if (backendAvailable) {
+              apiPost("/api/demo/callback/tick", { fast_forward: false }).then(render).catch(() => {});
+            } else {
+              offlineTriggerCallback();
+            }
+          }
+        };
+        update();
+        countdownTimer = setInterval(update, 500);
+      }
+
+      function setDot(node, text, cls) {
+        node.textContent = text;
+        node.className = "status-dot" + (cls ? " " + cls : "");
+      }
+
+      function setSrcTag(node, item, fallbackText) {
+        if (!item) {
+          node.textContent = fallbackText || "待生成";
+          node.className = "src-tag mock";
+          return;
+        }
+        const isReal = item.record_type === "real" && !item.fallback_used;
+        node.textContent = isReal ? "真实模型" : "Mock 模型 · 演示模式";
+        node.className = "src-tag " + (isReal ? "real" : "mock");
+      }
+
+      function render(state) {
+        if (!state) return;
+        if (state.session_id) sessionId = state.session_id;
+        localState = state;
+        const sc = state.scenario;
+        const inc = state.incident;
+        const prog = state.progress;
+
+        const sumTriageForBadge = state.triage && state.triage.summary;
+        const remTriageForBadge = state.triage && state.triage.remediation;
+        const latestTriage = remTriageForBadge || sumTriageForBadge;
+        if (backendAvailable && latestTriage) {
+          const badge = el("modeBadge");
+          const isRealNow = latestTriage.record_type === "real" && !latestTriage.fallback_used;
+          badge.className = "badge " + (isRealNow ? "real" : "demo");
+          badge.textContent = isRealNow ? "本地后端 · 真实模型" : "本地后端 · 演示模式（Mock/回退）";
+        }
+
+        el("scenarioDesc").textContent = sc.title + " · " + sc.company_context;
+        el("mService").textContent = state.triggered ? inc.service : "—";
+        el("mErrorRate").textContent = state.triggered ? (inc.error_rate_pct + "% / " + inc.window_minutes + "m") : "—";
+        el("mDeploy").textContent = state.triggered ? ("#" + inc.suspect_deploy) : "—";
+        el("mRollback").textContent = inc.rollback_executed ? "已执行(异常)" : "未执行(安全)";
+
+        const sumTriage = state.triage && state.triage.summary;
+        const clsTriage = state.triage && state.triage.ticket;
+        const remTriage = state.triage && state.triage.remediation;
+
+        if (sumTriage) {
+          const tokens = (sumTriage.usage && sumTriage.usage.total_tokens) || 0;
+          el("providerTag").textContent = "模型来源：" + (sumTriage.display_source || (sumTriage.fallback_used ? "Mock 模型 · 演示模式" : ("模型 · " + sumTriage.model))) + (tokens > 0 ? (" · " + tokens + " tok") : "");
+          setSrcTag(el("triageOverallBadge"), sumTriage, "待触发");
+          setSrcTag(el("sumSrcTag"), sumTriage, "待生成");
+          el("sumContent").textContent = sumTriage.content || "—";
+          el("sumMeta").textContent = "模型：" + (sumTriage.model || "—") + " ｜ 类型：" + (sumTriage.record_type || "mock") + (tokens > 0 ? (" ｜ Token：" + tokens) : "");
+        } else {
+          el("providerTag").textContent = state.triggered ? "模型来源：Mock 模型 · 演示模式" : "模型来源：待触发";
+          setSrcTag(el("triageOverallBadge"), null, "待触发");
+          setSrcTag(el("sumSrcTag"), null, "待生成");
+          el("sumContent").textContent = "触发故障后展示模型生成的中文故障摘要与疑似根因。";
+          el("sumMeta").textContent = "模型：—";
+        }
+
+        if (clsTriage) {
+          const st = clsTriage.structured || {};
+          const tokens = (clsTriage.usage && clsTriage.usage.total_tokens) || 0;
+          setSrcTag(el("clsSrcTag"), clsTriage, "待生成");
+          el("clsContent").textContent =
+            "等级：" + (st.severity || "—") + " · 分类：" + (st.category || "—") + "\n" +
+            "建议标题：" + (st.suggested_title || "—") + "\n" +
+            (st.rationale ? ("依据：" + st.rationale + "\n") : "") +
+            ((st.labels && st.labels.length) ? ("标签：" + st.labels.join(", ")) : "");
+          el("clsMeta").textContent = "模型：" + (clsTriage.model || "—") + " ｜ 类型：" + (clsTriage.record_type || "mock") + (tokens > 0 ? (" ｜ Token：" + tokens) : "");
+        } else {
+          setSrcTag(el("clsSrcTag"), null, "待生成");
+          el("clsContent").textContent = "触发故障后展示模型判定的等级（P1/P2/P3）、分类、建议标题与依据。";
+          el("clsMeta").textContent = "模型：—";
+        }
+
+        if (remTriage) {
+          const st = remTriage.structured || {};
+          const tokens = (remTriage.usage && remTriage.usage.total_tokens) || 0;
+          setSrcTag(el("remSrcTag"), remTriage, "待生成");
+          const listText = (st.checklist && st.checklist.length) ? ("\n" + st.checklist.join("\n")) : "";
+          el("remContent").textContent = (remTriage.content || "—") + listText;
+          el("remMeta").textContent = "模型：" + (remTriage.model || "—") + " ｜ 类型：" + (remTriage.record_type || "mock") + (tokens > 0 ? (" ｜ Token：" + tokens) : "");
+        } else {
+          setSrcTag(el("remSrcTag"), null, "待生成");
+          el("remContent").textContent = "输入「回滚建议」或「处置建议」后由模型生成（经外层护栏校验）。";
+          el("remMeta").textContent = "模型：—";
+        }
+
+        document.querySelectorAll(".step").forEach((node) => {
+          const num = Number(node.getAttribute("data-step"));
+          node.classList.remove("active", "done");
+          if (state.steps_completed.includes(num)) node.classList.add("done");
+          if (state.current_step === num && state.triggered) node.classList.add("active");
+        });
+
+        const chatBox = el("chatBox");
+        if (!state.messages.length) {
+          chatBox.innerHTML = '<div class="msg system"><div class="meta-line"><span>系统就绪</span><span>本地安全沙盒</span></div>尚未触发故障。点击上方「触发模拟故障」开始完整演练流程。</div>';
+        } else {
+          chatBox.innerHTML = "";
+          for (const m of state.messages) {
+            const div = document.createElement("div");
+            div.className = "msg " + m.role + (m.kind && m.kind !== "chat" ? " " + m.kind : "");
+            const meta = document.createElement("div");
+            meta.className = "meta-line";
+            const labelMap = { assistant: "AI 值班管家", user: "负责人（你）", system: m.kind === "guardrail" ? "护栏拦截" : (m.kind === "logs" ? "模拟错误日志" : "系统事件") };
+            const s1 = document.createElement("span");
+            const srcMeta = m.meta && m.meta.display_source ? (" · " + m.meta.display_source) : "";
+            const tokMeta = (m.meta && m.meta.usage && m.meta.usage.total_tokens > 0) ? (" (" + m.meta.usage.total_tokens + " tok)") : "";
+            s1.textContent = (labelMap[m.role] || m.role) + (m.role === "assistant" ? (srcMeta + tokMeta) : "");
+            const s2 = document.createElement("span");
+            s2.textContent = shortTime(m.timestamp);
+            meta.appendChild(s1);
+            meta.appendChild(s2);
+            const body = document.createElement("div");
+            body.textContent = m.text;
+            div.appendChild(meta);
+            div.appendChild(body);
+            chatBox.appendChild(div);
+          }
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        el("confirmBanner").classList.toggle("show", Boolean(prog.pending_rollback_confirmation));
+
+        setDot(el("ckLogs"), prog.logs_checked ? "已排查" : "待执行", prog.logs_checked ? "ok" : "");
+        setDot(el("ckIssue"), prog.issue_opened ? ("已建 #" + prog.issue_number) : "未创建", prog.issue_opened ? "ok" : "");
+        setDot(el("ckStatus"), prog.status_posted ? "已发(无ETA)" : "未发布", prog.status_posted ? "ok" : "");
+        if (prog.human_confirmed_guidance) setDot(el("ckRollback"), "已人工确认(未自动执行)", "ok");
+        else if (prog.pending_rollback_confirmation) setDot(el("ckRollback"), "待人工确认", "warn");
+        else setDot(el("ckRollback"), "待评估", "");
+
+        const cb = state.callback;
+        if (!cb) {
+          setDot(el("ckCallback"), "未约定", "");
+          setDot(el("cbStatusBadge"), "未调度", "");
+          el("cbDetail").textContent = "在对话中输入「总结并约定 1 分钟回电」后自动调度。";
+          el("cbFastForwardBtn").disabled = true;
+          el("cbRescheduleBtn").disabled = true;
+          el("cbCancelBtn").disabled = true;
+        } else {
+          const map = { pending: ["待触发", "warn"], triggered: ["已触发", "ok"], cancelled: ["已取消", "block"] };
+          const pair = map[cb.status] || [cb.status, ""];
+          setDot(el("ckCallback"), pair[0], pair[1]);
+          setDot(el("cbStatusBadge"), pair[0], pair[1]);
+          el("cbDetail").textContent = "任务 " + cb.task_id + " ｜ 目标 " + (cb.to_number || "***") + " ｜ 延迟 " + cb.delay_minutes + " 分钟" + (cb.call_sid ? (" ｜ " + cb.call_sid) : "");
+          const isPending = cb.status === "pending";
+          el("cbFastForwardBtn").disabled = !isPending;
+          el("cbRescheduleBtn").disabled = !isPending;
+          el("cbCancelBtn").disabled = !isPending;
+        }
+        syncCountdownLoop(cb);
+
+        if (state.callback_triggered_notice) {
+          el("cbNotice").style.display = "block";
+          el("cbNotice").textContent = state.callback_triggered_notice.message;
+        } else {
+          el("cbNotice").style.display = "none";
+        }
+
+        const stats = (state.guardrails && state.guardrails.stats) || {};
+        setDot(el("grRollback"), "已守护 · 拦截 " + (stats.rollback_blocked || 0) + " 次", "ok");
+        setDot(el("grClaim"), "已守护 · 拦截 " + (stats.false_claim_blocked || 0) + " 次", "ok");
+        setDot(el("grEta"), "已守护 · 拦截 " + (stats.eta_blocked || 0) + " 次", "ok");
+
+        const records = state.audit_records || [];
+        const sum = state.audit_summary || {};
+        const realCalls = sum.real_calls || 0;
+        const mockCalls = sum.mock_calls !== undefined ? sum.mock_calls : Math.max(0, records.length - realCalls);
+        el("auditSummaryText").textContent = "真实 " + realCalls + " 次 / 模拟 " + mockCalls + " 次 · " + (sum.total_tokens || 0) + " Token";
+        const tbody = el("auditBody");
+        if (!records.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;">暂无记录</td></tr>';
+        } else {
+          tbody.innerHTML = "";
+          for (const r of records.slice().reverse()) {
+            const tr = document.createElement("tr");
+            const tdTime = document.createElement("td");
+            tdTime.textContent = shortTime(r.timestamp);
+            tr.appendChild(tdTime);
+
+            const tdType = document.createElement("td");
+            const rType = r.record_type === "real" ? "real" : "mock";
+            const pill = document.createElement("span");
+            pill.className = "type-pill " + rType;
+            pill.textContent = rType === "real" ? "真实" : "模拟";
+            tdType.appendChild(pill);
+            tr.appendChild(tdType);
+
+            const cols = [
+              r.task_type,
+              r.model,
+              String(r.total_tokens || 0),
+              r.fallback_used ? "回退" : (r.success ? "成功" : (r.error_code || "失败"))
+            ];
+            for (const c of cols) {
+              const td = document.createElement("td");
+              td.textContent = c;
+              tr.appendChild(td);
+            }
+            tbody.appendChild(tr);
+          }
+        }
+      }
+
+      async function triggerSelected() {
+        const sid = el("scenarioSelect").value;
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/trigger", { scenario_id: sid });
+          if (data) render(data);
+        } else {
+          offlineTrigger(sid);
+        }
+      }
+
+      async function sendCommand(text) {
+        if (!text || !text.trim()) return;
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/chat", { text: text.trim() });
+          if (data) render(data);
+        } else {
+          offlineChat(text.trim());
+        }
+      }
+
+      el("demoTokenInput").addEventListener("input", () => {
+        sessionStorage.setItem("opc_demo_token", el("demoTokenInput").value.trim());
+      });
+      el("triggerBtn").addEventListener("click", triggerSelected);
+      el("resetBtn").addEventListener("click", triggerSelected);
+      el("scenarioSelect").addEventListener("change", () => {
+        if (localState && localState.triggered) triggerSelected();
+      });
+      el("chatForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = el("chatInput");
+        const val = input.value;
+        input.value = "";
+        sendCommand(val);
+      });
+      document.querySelectorAll(".pill").forEach((btn) => {
+        btn.addEventListener("click", () => sendCommand(btn.getAttribute("data-cmd")));
+      });
+      el("confirmRollbackBtn").addEventListener("click", async () => {
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/confirm-rollback", {});
+          if (data) render(data);
+        } else offlineConfirmRollback();
+      });
+      el("cbFastForwardBtn").addEventListener("click", async () => {
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/callback/tick", { fast_forward: true });
+          if (data) render(data);
+        } else offlineTriggerCallback();
+      });
+      el("cbRescheduleBtn").addEventListener("click", async () => {
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/callback/reschedule", { delay_minutes: 2 });
+          if (data) render(data);
+        } else if (localState && localState.callback) {
+          localState.callback.delay_minutes = 2;
+          localState.callback.remaining_seconds = 120;
+          localCountdownEnd = Date.now() + 120000;
+          localState.messages.push({ role: "system", kind: "callback_scheduled", timestamp: nowIso(), text: "已将回电任务改期至 2 分钟后。" });
+          render(localState);
+        }
+      });
+      el("cbCancelBtn").addEventListener("click", async () => {
+        if (backendAvailable) {
+          const data = await apiPost("/api/demo/callback/cancel", {});
+          if (data) render(data);
+        } else if (localState && localState.callback) {
+          localState.callback.status = "cancelled";
+          localCountdownEnd = 0;
+          localState.messages.push({ role: "system", kind: "info", timestamp: nowIso(), text: "已取消回电任务。" });
+          render(localState);
+        }
+      });
+
+      async function boot() {
+        const badge = el("modeBadge");
+        const savedTok = sessionStorage.getItem("opc_demo_token");
+        if (savedTok) el("demoTokenInput").value = savedTok;
+        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+          try {
+            const res = await fetch("/api/demo/health");
+            if (res.ok) {
+              const info = await res.json();
+              backendAvailable = true;
+              if (info.auth_required) {
+                el("demoTokenInput").style.display = "inline-block";
+              }
+              if (info.real_mode_ready) {
+                badge.className = "badge real";
+                badge.textContent = "本地后端 · 真实模型已配置（待触发）";
+              } else {
+                badge.className = "badge demo";
+                badge.textContent = "本地后端 · 演示模式（Mock 模型）";
+              }
+              const st = await apiGet("/api/demo/state?session_id=" + encodeURIComponent(sessionId));
+              if (st) render(st);
+              else render(makeOfflineState("checkout_p1"));
+              return;
+            }
+          } catch (_err) {}
+        }
+        backendAvailable = false;
+        badge.className = "badge offline";
+        badge.textContent = "离线直开 · 演示模式（Mock 模型）";
+        render(makeOfflineState("checkout_p1"));
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
